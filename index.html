@@ -6,71 +6,83 @@
 <title>Listening Room</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#10202b;--panel:#172b38;--line:#294150;--ink:#e8e4d8;--dim:#8da3ae;--hot:#f2b134}
+:root{--ink:#f4f1fa;--dim:#a49cb8;--glass:rgba(255,255,255,.07);--edge:rgba(255,255,255,.13)}
 *{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.45 Figtree,system-ui,sans-serif;height:100dvh;overflow:hidden}
-h1,h2{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:600;letter-spacing:-.02em}
-button,input,select{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:6px;padding:7px 11px}
-button{cursor:pointer}button:hover{border-color:var(--dim)}
-:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
-select option{background:var(--panel)}
-input[type=range]{padding:0;border:0;accent-color:var(--hot)}
-.on{color:var(--hot);border-color:var(--hot)}
-[hidden]{display:none!important}
-#gate{height:100%;display:grid;place-content:center;gap:12px;width:min(320px,86vw);margin:auto}
-#gate h1{font-size:40px}#msg{color:var(--hot);min-height:1.5em}
-#app{height:100%;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1.1fr) minmax(0,1fr)}
-#stage{position:relative;min-height:0}
-canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
-#now{position:absolute;left:28px;right:28px;bottom:20px}
-#now h1{font-size:clamp(24px,3.6vw,52px);line-height:1.05;overflow-wrap:anywhere}
-#now p{color:var(--dim)}
-#lib{background:var(--panel);display:flex;flex-direction:column;min-height:0;padding:18px}
-.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-#q{flex:1;min-width:140px}
+body{background:#07060c;color:var(--ink);font:15px/1.4 Figtree,system-ui,sans-serif;height:100dvh;overflow:hidden}
+h1,h2{font-weight:400;letter-spacing:-.01em}
+button,input,select{font:inherit;color:inherit;background:var(--glass);border:1px solid var(--edge);border-radius:99px;padding:9px 16px}
+button{cursor:pointer}:focus-visible{outline:2px solid #9db8ff;outline-offset:2px}select option{background:#1b1528}
+.ib{background:none;border:0;padding:10px;display:grid;place-items:center}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.on{color:#b9a2ff}[hidden]{display:none!important}
+canvas{width:100%;height:100%;display:block;pointer-events:none}
+#gate{height:100%;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center}
+#halo{width:min(320px,80vw);aspect-ratio:1}#msg{color:#ff9db0;min-height:1.4em}
+#app{height:100%;display:flex;justify-content:center;gap:24px;position:relative}
+.screen{width:100%;max-width:420px;min-height:0;display:flex;flex-direction:column;padding:14px 22px 90px;background:linear-gradient(#5a2f6e,#24163a 28%,#07060c 62%)}
+#now{overflow:hidden auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#title{font-size:28px;overflow-wrap:anywhere;line-height:1.15}#sub,small{color:var(--dim);display:block;font-size:13px}
+#disc{position:relative;width:min(330px,88%,42dvh);aspect-ratio:1;margin:auto;flex:none;touch-action:none}
+#glow{position:absolute;inset:-22%}
+#arc{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#art{position:absolute;inset:14%;border-radius:50%;background:center/cover #2b2140;box-shadow:0 20px 50px #000a}
+.side{position:absolute;top:36%;width:28%;aspect-ratio:1;border-radius:50%;border:0;background:center/cover;opacity:.55}
+#prevArt{left:-24%}#nextArt{right:-24%}
+#time{position:absolute;bottom:1%;width:100%;text-align:center;font-size:12px;pointer-events:none}
+.keys{display:flex;justify-content:space-between;align-items:center;margin:10px 0}
+#play{width:64px;height:64px;border-radius:50%;background:#fff;color:#111;border:0;display:grid;place-items:center}
+#upnext{min-height:64px}
+#menu{position:absolute;top:60px;z-index:3;background:#1b1528f2;border:1px solid var(--edge);border-radius:20px;padding:16px;display:grid;gap:10px}
+.bar{display:flex;gap:8px;margin:10px 0}#q{flex:1;min-width:0}.bar select{max-width:40%;padding:8px}
 #list{overflow:auto;list-style:none;padding:0;flex:1}
-li{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line)}
-li button{border:0}
-li .t{flex:1;text-align:left;min-width:0;padding:10px 4px;overflow-wrap:anywhere}
-li small{display:block;color:var(--dim)}
-li.cur .t{color:var(--hot)}
-#deck{grid-column:1/-1;border-top:1px solid var(--line);padding:10px 18px calc(10px + env(safe-area-inset-bottom));display:grid;gap:8px}
-#deck div{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
-#seek{flex:1}
-#play{background:var(--hot);color:var(--bg);border:0;font-weight:600;min-width:90px}
-@media(max-width:760px){#app{grid-template:26vh minmax(0,1fr) auto/minmax(0,1fr)}#deck{grid-column:1}#now{left:18px;bottom:8px}.extra{font-size:13px}}
+li{display:flex;align-items:center;border-bottom:1px solid var(--edge)}
+.row{flex:1;min-width:0;display:flex;gap:12px;align-items:center;text-align:left;background:none;border:0;border-radius:0;padding:9px 0;overflow-wrap:anywhere}
+.th{flex:none;width:52px;height:52px;border-radius:13px;background:center/cover}
+li.cur{color:#c8b6ff}
+#mini{display:flex;align-items:center;background:var(--glass);border:1px solid var(--edge);border-radius:22px;padding:0 8px}
+#dock{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:18px;padding:5px 20px;border-radius:99px;background:#17112bdd;border:1px solid var(--edge);backdrop-filter:blur(16px);z-index:2}
+@media(max-width:860px){#app[data-v=player] #lib,#app:not([data-v=player]) #now{display:none}}
+@media(min-width:861px){#app{padding:20px}.screen{border-radius:32px;border:1px solid var(--edge)}#mini{display:none}}
 </style>
 </head>
 <body>
 <form id="gate">
+  <div id="halo"></div>
   <h1>Listening Room</h1>
   <input id="pw" type="password" placeholder="Password" aria-label="Password" autocomplete="off" autofocus>
   <button>Open</button>
   <p id="msg" role="alert"></p>
 </form>
-
-<div id="app" hidden>
-  <section id="stage"><div id="now"><h1 id="title">Choose a song</h1><p id="sub"></p></div></section>
-  <section id="lib">
-    <div class="bar">
-      <input id="q" type="search" placeholder="Search songs" aria-label="Search songs">
-      <select id="folder" aria-label="Playlist"></select>
-      <select id="sort" aria-label="Sort"><option value="name">A to Z</option><option value="rev">Z to A</option><option value="big">Largest first</option></select>
-      <button id="reload">Refresh</button><button id="lock">Lock</button>
-    </div>
-    <ul id="list"></ul>
-  </section>
-  <footer id="deck">
-    <div><span id="cur">0:00</span><input id="seek" type="range" max="1000" value="0" aria-label="Seek"><span id="dur">0:00</span></div>
-    <div>
-      <button id="shuf">Shuffle</button><button id="prev">Previous</button><button id="play">Play</button><button id="next">Next</button><button id="rep">Repeat off</button>
-    </div>
-    <div class="extra">
-      <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
-      <select id="rate" aria-label="Speed"><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option></select>
+<div id="app" data-v="player" hidden>
+  <section class="screen" id="now">
+    <header><div><h1 id="title">Choose a song</h1><p id="sub"></p></div>
+      <div style="display:flex"><button class="ib" id="like" aria-label="Favourite" data-i="heart"></button><button class="ib" id="more" aria-label="Options" data-i="dots"></button></div></header>
+    <div id="menu" hidden>
+      <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01"></label>
+      <select id="rate" aria-label="Speed"><option value="0.75">0.75x speed</option><option value="1" selected>1x speed</option><option value="1.25">1.25x speed</option><option value="1.5">1.5x speed</option></select>
       <select id="sleep" aria-label="Sleep timer"><option value="0">Sleep timer off</option><option value="15">Sleep in 15 min</option><option value="30">Sleep in 30 min</option><option value="60">Sleep in 60 min</option></select>
+      <button id="reload">Refresh songs</button><button id="lock">Lock</button>
     </div>
-  </footer>
+    <div id="disc">
+      <div id="glow"></div>
+      <button class="side" id="prevArt" aria-label="Previous song"></button><button class="side" id="nextArt" aria-label="Next song"></button>
+      <div id="art"></div>
+      <svg id="arc" viewBox="0 0 100 100" fill="none" stroke-linecap="round" transform="rotate(0)">
+        <circle cx="50" cy="50" r="43" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.14)" stroke-width=".5"/>
+        <g transform="rotate(120 50 50)" stroke-width="1.2"><circle cx="50" cy="50" r="40" pathLength="360" stroke="#ffffff22" stroke-dasharray="300 360"/><circle id="prog" cx="50" cy="50" r="40" pathLength="360" stroke="#8fb4ff" stroke-dasharray="0 360"/></g>
+      </svg>
+      <div id="time">0:00</div>
+    </div>
+    <div class="keys"><button class="ib" id="shuf" aria-label="Shuffle" data-i="shuffle"></button><button class="ib" id="prev" aria-label="Previous" data-i="prev"></button><button id="play" aria-label="Play" data-i="play"></button><button class="ib" id="next" aria-label="Next" data-i="next"></button><button class="ib" id="rep" aria-label="Repeat" data-i="repeat"></button></div>
+    <h2>Next songs</h2><ul id="upnext" style="list-style:none;padding:0"></ul>
+  </section>
+  <section class="screen" id="lib">
+    <div class="bar"><input id="q" type="search" placeholder="Search songs" aria-label="Search songs"><select id="folder" aria-label="Playlist"></select><select id="sort" aria-label="Sort"><option value="name">A to Z</option><option value="rev">Z to A</option><option value="big">Largest</option></select></div>
+    <ul id="list"></ul>
+    <div id="mini" hidden></div>
+  </section>
+  <nav id="dock"><button class="ib" data-v="player" aria-label="Player" data-i="disc"></button><button class="ib" data-v="songs" aria-label="All songs" data-i="list"></button><button class="ib" data-v="fav" aria-label="Favourites" data-i="heart"></button></nav>
 </div>
 <audio id="au" crossorigin="anonymous" preload="metadata"></audio>
 
@@ -84,6 +96,17 @@ const PASS_HASH = "33716dafbc0b9b350047c5bbc42dd058058bdfad0b916ee8d4fb4bf7e8fcc
 const $ = id => document.getElementById(id), au = $("au");
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
+const P = { play:"M8 5v14l11-7z", pause:"M9 5v14M15 5v14", prev:"M6 5v14M19 5l-10 7 10 7z", next:"M18 5v14M5 5l10 7-10 7z", shuffle:"M3 7h3c5 0 7 10 12 10h3M3 17h3c5 0 7-10 12-10h3M18 4l3 3-3 3M18 14l3 3-3 3", repeat:"M17 3l3 3-3 3M4 11V9a3 3 0 013-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 01-3 3H4", heart:"M12 20S3 14.5 3 8.5C3 4 9 3 12 7c3-4 9-3 9 1.5C21 14.5 12 20 12 20z", dots:"M12 5v.1M12 12v.1M12 19v.1", list:"M4 6h16M4 12h10M4 18h10M17 13v6l4-3z", disc:"M12 3a9 9 0 100 18 9 9 0 000-18zM12 10a2 2 0 100 4 2 2 0 000-4z" };
+const icon = (el, n) => el.innerHTML = `<svg class="i" viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`;
+document.querySelectorAll("[data-i]").forEach(e => icon(e, e.dataset.i));
+let images = {};
+function art(x) {
+  if (!x) return "none";
+  const img = images[x.path.replace(/\.\w+$/, "")] || images[(x.folder ? x.folder + "/" : "") + "cover"];
+  if (img) return `url("${img}")`;
+  const h = [...x.path].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+  return `radial-gradient(circle at 35% 35%,hsl(${h} 90% 85%),hsl(${h} 60% 55%) 30%,transparent 31%),linear-gradient(160deg,hsl(${h + 60} 60% 70%),hsl(${h + 120} 55% 25%))`;
+}
 let songs = [], view = [], queue = [], cur = null, shuffle = load("shuf", false), repeat = load("rep", 0), favs = load("favs", []), sleepId, ctx, analyser, data;
 
 const sha = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -110,20 +133,22 @@ const note = text => { const li = document.createElement("li"); li.textContent =
 async function fetchSongs(force) {
   const { owner, repo } = repoInfo();
   if (!owner || !repo) return note("Set owner and repo in CONFIG near the top of the script.");
-  const key = `tree:${owner}/${repo}/${CONFIG.branch}`;
+  const key = `tree2:${owner}/${repo}/${CONFIG.branch}`;
   let files = force ? null : load(key, null);
   if (!files || Date.now() - files.at > 6e5) {
     note("Loading your songs…");
     try {
       const r = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/${CONFIG.branch}?recursive=1`);
       if (!r.ok) throw r.status;
-      files = { at: Date.now(), tree: (await r.json()).tree.filter(f => /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(f.path)).map(f => [f.path, f.size]) };
+      files = { at: Date.now(), tree: (await r.json()).tree.filter(f => /\.(mp3|m4a|aac|ogg|opus|wav|flac|jpe?g|png|webp)$/i.test(f.path)).map(f => [f.path, f.size]) };
       save(key, files);
     } catch (s) {
       return note(s === 403 ? "GitHub's hourly limit is reached. Try again later." : "Couldn't read the repo. Check the name, and that it is public.");
     }
   }
-  songs = files.tree.filter(([p]) => p.startsWith(CONFIG.folder)).map(([path, size]) => {
+  const raw = p => `https://raw.githubusercontent.com/${owner}/${repo}/${CONFIG.branch}/` + p.split("/").map(encodeURIComponent).join("/");
+  images = Object.fromEntries(files.tree.filter(([p]) => /\.(jpe?g|png|webp)$/i.test(p)).map(([p]) => [p.replace(/\.\w+$/, ""), raw(p)]));
+  songs = files.tree.filter(([p]) => p.startsWith(CONFIG.folder) && !/\.(jpe?g|png|webp)$/i.test(p)).map(([path, size]) => {
     const parts = path.split("/"), file = parts.pop().replace(/\.\w+$/, "").replace(/_/g, " ");
     const [a, ...b] = file.split(" - ");
     return { path, size, folder: parts.join("/"), title: b.length ? b.join(" - ") : file, artist: b.length ? a : "",
@@ -134,25 +159,47 @@ async function fetchSongs(force) {
   render();
 }
 
+function row(x, el = "li") {
+  const li = document.createElement(el), b = document.createElement("button"), th = document.createElement("span"), tx = document.createElement("span"), sm = document.createElement("small");
+  b.className = "row"; th.className = "th"; th.style.backgroundImage = art(x); tx.textContent = x.title; sm.textContent = x.artist || x.folder || "Unknown artist";
+  tx.append(sm); b.append(th, tx); b.onclick = () => play(x); li.append(b);
+  if (x === cur) li.className = "cur";
+  return li;
+}
+const btn = (name, label, fn) => { const b = document.createElement("button"); b.className = "ib"; icon(b, name); b.ariaLabel = label; b.onclick = fn; return b; };
+const like = x => { favs = favs.includes(x.path) ? favs.filter(p => p !== x.path) : [...favs, x.path]; save("favs", favs); render(); };
+function around() {
+  const i = view.indexOf(cur), n = view.length, nx = queue[0] || (n ? view[(i + 1) % n] : null);
+  $("art").style.backgroundImage = art(cur);
+  $("prevArt").style.backgroundImage = art(n ? view[(i - 1 + n) % n] : null);
+  $("nextArt").style.backgroundImage = art(nx);
+  $("upnext").replaceChildren(...(nx ? [row(nx)] : []));
+  $("like").classList.toggle("on", !!cur && favs.includes(cur.path));
+  $("mini").hidden = !cur;
+  if (cur) $("mini").replaceChildren(row(cur, "div"), btn(au.paused ? "play" : "pause", "Play or pause", toggle), btn("next", "Next", () => step(1)));
+  if (cur) $("mini").firstChild.style.flex = 1, $("mini").firstChild.firstChild.onclick = () => tab("player");
+}
 function render() {
   const q = $("q").value.toLowerCase(), f = $("folder").value, s = $("sort").value;
   view = songs.filter(x => x.path.toLowerCase().includes(q) && (f === "*" || (f === "fav" ? favs.includes(x.path) : "d:" + x.folder === f)));
   view.sort((a, b) => s === "big" ? b.size - a.size : a.title.localeCompare(b.title) * (s === "rev" ? -1 : 1));
-  if (!view.length) return note(songs.length ? "No songs match. Clear the search or pick All songs." : "No music found. Upload mp3 files to your repo, then press Refresh.");
+  around();
+  if (!view.length) return note(songs.length ? "No songs here. Clear the search or pick All songs." : "No music found. Upload mp3 files to your repo, then refresh.");
   $("list").replaceChildren(...view.map(x => {
-    const li = document.createElement("li"), t = document.createElement("button"), sm = document.createElement("small");
-    li.className = x === cur ? "cur" : "";
-    t.className = "t"; t.textContent = x.title; sm.textContent = x.artist || x.folder; t.append(sm);
-    t.onclick = () => play(x);
-    const fav = document.createElement("button"), nx = document.createElement("button"), on = favs.includes(x.path);
-    fav.textContent = on ? "★" : "☆"; fav.className = on ? "on" : ""; fav.ariaLabel = "Favourite";
-    fav.onclick = () => { favs = on ? favs.filter(p => p !== x.path) : [...favs, x.path]; save("favs", favs); render(); };
-    nx.textContent = queue.includes(x) ? "Queued" : "Queue";
-    nx.onclick = () => { queue.includes(x) ? queue.splice(queue.indexOf(x), 1) : queue.push(x); render(); };
-    li.append(t, fav, nx); return li;
+    const li = row(x), h = btn("heart", "Favourite", () => like(x)), add = btn("list", "Play next", () => { queue.includes(x) ? queue.splice(queue.indexOf(x), 1) : queue.push(x); render(); });
+    if (favs.includes(x.path)) h.classList.add("on");
+    if (queue.includes(x)) add.classList.add("on");
+    li.append(h, add); return li;
   }));
 }
-
+function tab(v) {
+  $("app").dataset.v = v;
+  if (v !== "player") { $("folder").value = v === "fav" ? "fav" : "*"; render(); }
+}
+document.querySelectorAll("#dock button").forEach(b => b.onclick = () => tab(b.dataset.v));
+$("like").onclick = () => cur && like(cur);
+$("more").onclick = () => $("menu").hidden = !$("menu").hidden;
+$("prevArt").onclick = () => step(-1); $("nextArt").onclick = () => step(1);
 function show(x) {
   cur = x; $("title").textContent = x.title; $("sub").textContent = x.artist || x.folder;
   au.src = x.url; au.playbackRate = +$("rate").value;
@@ -179,16 +226,25 @@ function step(d, auto) {
   play(view[i]);
 }
 const fmt = s => isFinite(s) ? `${s / 60 | 0}:${String(s % 60 | 0).padStart(2, "0")}` : "0:00";
-au.ontimeupdate = () => { $("cur").textContent = fmt(au.currentTime); $("dur").textContent = fmt(au.duration); $("seek").value = au.currentTime / au.duration * 1000 || 0; };
-au.onplay = () => $("play").textContent = "Pause";
-au.onpause = () => $("play").textContent = "Play";
+au.ontimeupdate = () => {
+  const p = au.currentTime / au.duration || 0;
+  $("prog").setAttribute("stroke-dasharray", `${p * 300} 360`);
+  $("time").textContent = `${fmt(au.currentTime)} / ${fmt(au.duration)}`;
+};
+au.onplay = au.onpause = () => { icon($("play"), au.paused ? "play" : "pause"); $("play").ariaLabel = au.paused ? "Play" : "Pause"; around(); };
 au.onended = () => repeat === 2 ? au.play() : step(1, true);
 $("play").onclick = toggle; $("next").onclick = () => step(1); $("prev").onclick = () => au.currentTime > 3 ? au.currentTime = 0 : step(-1);
-$("seek").oninput = e => { if (au.duration) au.currentTime = e.target.value / 1000 * au.duration; };
+function seek(e) {
+  const r = $("arc").getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+  const a = (Math.atan2(y, x) * 180 / Math.PI - 120 + 720) % 360;
+  if (au.duration) au.currentTime = (a > 330 ? 0 : Math.min(a / 300, .999)) * au.duration;
+}
+$("arc").onpointerdown = e => { $("arc").setPointerCapture(e.pointerId); seek(e); };
+$("arc").onpointermove = e => e.buttons && seek(e);
 $("vol").value = au.volume = load("vol", .8); $("vol").oninput = e => save("vol", au.volume = +e.target.value);
 $("rate").onchange = e => au.playbackRate = +e.target.value;
 $("sleep").onchange = e => { clearTimeout(sleepId); if (+e.target.value) sleepId = setTimeout(() => { au.pause(); $("sleep").value = 0; }, e.target.value * 6e4); };
-const modes = () => { $("shuf").classList.toggle("on", shuffle); $("rep").classList.toggle("on", !!repeat); $("rep").textContent = ["Repeat off", "Repeat all", "Repeat one"][repeat]; };
+const modes = () => { $("shuf").classList.toggle("on", shuffle); $("rep").classList.toggle("on", !!repeat); if (repeat === 2) $("rep").insertAdjacentHTML("beforeend", "<small>1</small>"); else icon($("rep"), "repeat"); };
 $("shuf").onclick = () => { save("shuf", shuffle = !shuffle); modes(); };
 $("rep").onclick = () => { save("rep", repeat = (repeat + 1) % 3); modes(); };
 modes();
@@ -204,36 +260,38 @@ onkeydown = e => {
 };
 if ("mediaSession" in navigator) Object.entries({ play: start, pause: () => au.pause(), nexttrack: () => step(1), previoustrack: () => step(-1) }).forEach(([k, f]) => navigator.mediaSession.setActionHandler(k, f));
 
-// Stacked sound lines: each row is a slightly older slice of the music.
+// Glow ring in three.js: behind the password box, then around the cover.
+let halo;
 function visual() {
   if (!window.THREE) return;
-  const box = $("stage"), gl = new THREE.WebGLRenderer({ antialias: true, alpha: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(45, 1, .1, 100);
-  box.prepend(gl.domElement); gl.setPixelRatio(Math.min(devicePixelRatio, 2));
-  cam.position.set(0, 5.5, 10); cam.lookAt(0, -.5, 0);
-  const N = 64, rows = Array.from({ length: 28 }, (_, r) => {
-    const g = new THREE.BufferGeometry().setFromPoints(Array.from({ length: N }, (_, i) => new THREE.Vector3((i / (N - 1) - .5) * 10, 0, 4 - r * .34)));
-    const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: r ? 0xe8e4d8 : 0xf2b134, transparent: true, opacity: 1 - r / 32 }));
-    scene.add(line); return g.attributes.position;
-  });
-  new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; gl.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 65 : 45; cam.updateProjectionMatrix(); }).observe(box);
+  if (halo) return $("glow").append(halo);
+  const gl = new THREE.WebGLRenderer({ alpha: true, premultipliedAlpha: false }), scene = new THREE.Scene(), cam = new THREE.Camera();
+  const u = { t: { value: 0 }, a: { value: 0 } };
+  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, transparent: true,
+    vertexShader: "varying vec2 p;void main(){p=position.xy;gl_Position=vec4(position,1.);}",
+    fragmentShader: `uniform float t,a;varying vec2 p;
+    void main(){float r=length(p),g=atan(p.y,p.x);
+    float w=.66+sin(g*3.+t)*(.012+a*.05)+sin(g*5.-t*1.7)*a*.035;
+    float l=exp(-abs(r-w)*(17.-a*8.));
+    vec3 c=mix(vec3(.55,.2,1.),vec3(.1,.65,.9),.5+.5*sin(g+t*.6));
+    c=mix(c,vec3(.95,.35,.85),.5+.5*sin(g*2.-t*.4)-.3);
+    gl_FragColor=vec4(c,l*smoothstep(1.,.8,r)*(.6+a*.6));}` })));
+  halo = gl.domElement; $("halo").append(halo); gl.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  new ResizeObserver(() => halo.clientWidth && gl.setSize(halo.clientWidth, halo.clientHeight, false)).observe(halo);
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let last = 0;
-  (function tick(t = 0) {
+  (function tick(ms = 0) {
     requestAnimationFrame(tick);
-    if (t - last < 45) return; last = t;
-    if (!still && !au.paused) {
-      analyser?.getByteFrequencyData(data);
-      for (let r = rows.length - 1; r > 0; r--) for (let i = 0; i < N; i++) rows[r].setY(i, rows[r - 1].getY(i));
-      for (let i = 0; i < N; i++) {
-        const d = Math.abs(i - N / 2) | 0, env = Math.cos((i / (N - 1) - .5) * Math.PI);
-        const v = analyser ? data[d * 2] / 255 : .25 + .2 * Math.sin(t / 180 + d * .5);
-        rows[0].setY(i, v * v * env * 2.8);
-      }
-      rows.forEach(p => p.needsUpdate = true);
+    let level = 0;
+    if (!au.paused) {
+      if (analyser) { analyser.getByteFrequencyData(data); level = data.slice(0, 32).reduce((s, v) => s + v, 0) / 8160; }
+      else level = .35 + .15 * Math.sin(ms / 250);
     }
+    u.a.value += (level - u.a.value) * .2;
+    if (!still) u.t.value = ms / 1000;
     gl.render(scene, cam);
   })();
 }
+visual();
 </script>
 </body>
 </html>
