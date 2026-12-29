@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Listening Room</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#10202b;--panel:#172b38;--line:#294150;--ink:#e8e4d8;--dim:#8da3ae;--hot:#f2b134}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 Figtree,system-ui,sans-serif;height:100dvh;overflow:hidden}
+h1,h2{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:600;letter-spacing:-.02em}
+button,input,select{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:6px;padding:7px 11px}
+button{cursor:pointer}button:hover{border-color:var(--dim)}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+select option{background:var(--panel)}
+input[type=range]{padding:0;border:0;accent-color:var(--hot)}
+.on{color:var(--hot);border-color:var(--hot)}
+[hidden]{display:none!important}
+#gate{height:100%;display:grid;place-content:center;gap:12px;width:min(320px,86vw);margin:auto}
+#gate h1{font-size:40px}#msg{color:var(--hot);min-height:1.5em}
+#app{height:100%;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1.1fr) minmax(0,1fr)}
+#stage{position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
+#now{position:absolute;left:28px;right:28px;bottom:20px}
+#now h1{font-size:clamp(24px,3.6vw,52px);line-height:1.05;overflow-wrap:anywhere}
+#now p{color:var(--dim)}
+#lib{background:var(--panel);display:flex;flex-direction:column;min-height:0;padding:18px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+#q{flex:1;min-width:140px}
+#list{overflow:auto;list-style:none;padding:0;flex:1}
+li{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line)}
+li button{border:0}
+li .t{flex:1;text-align:left;min-width:0;padding:10px 4px;overflow-wrap:anywhere}
+li small{display:block;color:var(--dim)}
+li.cur .t{color:var(--hot)}
+#deck{grid-column:1/-1;border-top:1px solid var(--line);padding:10px 18px calc(10px + env(safe-area-inset-bottom));display:grid;gap:8px}
+#deck div{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+#seek{flex:1}
+#play{background:var(--hot);color:var(--bg);border:0;font-weight:600;min-width:90px}
+@media(max-width:760px){#app{grid-template:26vh minmax(0,1fr) auto/minmax(0,1fr)}#deck{grid-column:1}#now{left:18px;bottom:8px}.extra{font-size:13px}}
+</style>
+</head>
+<body>
+<form id="gate">
+  <h1>Listening Room</h1>
+  <input id="pw" type="password" placeholder="Password" aria-label="Password" autocomplete="off" autofocus>
+  <button>Open</button>
+  <p id="msg" role="alert"></p>
+</form>
+
+<div id="app" hidden>
+  <section id="stage"><div id="now"><h1 id="title">Choose a song</h1><p id="sub"></p></div></section>
+  <section id="lib">
+    <div class="bar">
+      <input id="q" type="search" placeholder="Search songs" aria-label="Search songs">
+      <select id="folder" aria-label="Playlist"></select>
+      <select id="sort" aria-label="Sort"><option value="name">A to Z</option><option value="rev">Z to A</option><option value="big">Largest first</option></select>
+      <button id="reload">Refresh</button><button id="lock">Lock</button>
+    </div>
+    <ul id="list"></ul>
+  </section>
+  <footer id="deck">
+    <div><span id="cur">0:00</span><input id="seek" type="range" max="1000" value="0" aria-label="Seek"><span id="dur">0:00</span></div>
+    <div>
+      <button id="shuf">Shuffle</button><button id="prev">Previous</button><button id="play">Play</button><button id="next">Next</button><button id="rep">Repeat off</button>
+    </div>
+    <div class="extra">
+      <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+      <select id="rate" aria-label="Speed"><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option></select>
+      <select id="sleep" aria-label="Sleep timer"><option value="0">Sleep timer off</option><option value="15">Sleep in 15 min</option><option value="30">Sleep in 30 min</option><option value="60">Sleep in 60 min</option></select>
+    </div>
+  </footer>
+</div>
+<audio id="au" crossorigin="anonymous" preload="metadata"></audio>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ===== SETTINGS =====
+// Leave owner/repo empty if this page is hosted on GitHub Pages in the same repo as the music.
+const CONFIG = { owner: "", repo: "", branch: "HEAD", folder: "" };
+const PASS_HASH = "33716dafbc0b9b350047c5bbc42dd058058bdfad0b916ee8d4fb4bf7e8fcc5a2"; // SHA-256 of your password
+// ====================
+const $ = id => document.getElementById(id), au = $("au");
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
+let songs = [], view = [], queue = [], cur = null, shuffle = load("shuf", false), repeat = load("rep", 0), favs = load("favs", []), sleepId, ctx, analyser, data;
+
+const sha = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, "0")).join("");
+$("gate").onsubmit = async e => {
+  e.preventDefault();
+  if (!crypto.subtle) return $("msg").textContent = "Open this page over https.";
+  if (await sha($("pw").value) !== PASS_HASH) { $("msg").textContent = "Wrong password."; $("pw").select(); return; }
+  $("gate").hidden = true; $("app").hidden = false;
+  visual(); fetchSongs();
+};
+$("lock").onclick = () => location.reload();
+
+function repoInfo() {
+  let { owner, repo } = CONFIG;
+  if (location.hostname.endsWith(".github.io")) {
+    owner ||= location.hostname.split(".")[0];
+    const first = location.pathname.split("/")[1];
+    repo ||= first && !first.includes(".html") ? first : location.hostname;
+  }
+  return { owner, repo };
+}
+const note = text => { const li = document.createElement("li"); li.textContent = text; li.style.padding = "14px 4px"; $("list").replaceChildren(li); };
+
+async function fetchSongs(force) {
+  const { owner, repo } = repoInfo();
+  if (!owner || !repo) return note("Set owner and repo in CONFIG near the top of the script.");
+  const key = `tree:${owner}/${repo}/${CONFIG.branch}`;
+  let files = force ? null : load(key, null);
+  if (!files || Date.now() - files.at > 6e5) {
+    note("Loading your songs…");
+    try {
+      const r = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/${CONFIG.branch}?recursive=1`);
+      if (!r.ok) throw r.status;
+      files = { at: Date.now(), tree: (await r.json()).tree.filter(f => /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(f.path)).map(f => [f.path, f.size]) };
+      save(key, files);
+    } catch (s) {
+      return note(s === 403 ? "GitHub's hourly limit is reached. Try again later." : "Couldn't read the repo. Check the name, and that it is public.");
+    }
+  }
+  songs = files.tree.filter(([p]) => p.startsWith(CONFIG.folder)).map(([path, size]) => {
+    const parts = path.split("/"), file = parts.pop().replace(/\.\w+$/, "").replace(/_/g, " ");
+    const [a, ...b] = file.split(" - ");
+    return { path, size, folder: parts.join("/"), title: b.length ? b.join(" - ") : file, artist: b.length ? a : "",
+      url: `https://raw.githubusercontent.com/${owner}/${repo}/${CONFIG.branch}/` + path.split("/").map(encodeURIComponent).join("/") };
+  });
+  const sel = $("folder"); sel.replaceChildren(new Option("All songs", "*"), new Option("Favourites", "fav"));
+  [...new Set(songs.map(s => s.folder).filter(Boolean))].sort().forEach(f => sel.add(new Option(f, "d:" + f)));
+  render();
+}
+
+function render() {
+  const q = $("q").value.toLowerCase(), f = $("folder").value, s = $("sort").value;
+  view = songs.filter(x => x.path.toLowerCase().includes(q) && (f === "*" || (f === "fav" ? favs.includes(x.path) : "d:" + x.folder === f)));
+  view.sort((a, b) => s === "big" ? b.size - a.size : a.title.localeCompare(b.title) * (s === "rev" ? -1 : 1));
+  if (!view.length) return note(songs.length ? "No songs match. Clear the search or pick All songs." : "No music found. Upload mp3 files to your repo, then press Refresh.");
+  $("list").replaceChildren(...view.map(x => {
+    const li = document.createElement("li"), t = document.createElement("button"), sm = document.createElement("small");
+    li.className = x === cur ? "cur" : "";
+    t.className = "t"; t.textContent = x.title; sm.textContent = x.artist || x.folder; t.append(sm);
+    t.onclick = () => play(x);
+    const fav = document.createElement("button"), nx = document.createElement("button"), on = favs.includes(x.path);
+    fav.textContent = on ? "★" : "☆"; fav.className = on ? "on" : ""; fav.ariaLabel = "Favourite";
+    fav.onclick = () => { favs = on ? favs.filter(p => p !== x.path) : [...favs, x.path]; save("favs", favs); render(); };
+    nx.textContent = queue.includes(x) ? "Queued" : "Queue";
+    nx.onclick = () => { queue.includes(x) ? queue.splice(queue.indexOf(x), 1) : queue.push(x); render(); };
+    li.append(t, fav, nx); return li;
+  }));
+}
+
+function show(x) {
+  cur = x; $("title").textContent = x.title; $("sub").textContent = x.artist || x.folder;
+  au.src = x.url; au.playbackRate = +$("rate").value;
+  if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: x.title, artist: x.artist });
+  save("last", x.path); render();
+}
+function play(x) { show(x); start(); }
+function start() {
+  // iPhones stop background audio if it is routed through Web Audio, so skip the analyser there.
+  if (!ctx && !/iPhone|iPad/.test(navigator.userAgent)) {
+    ctx = new AudioContext(); analyser = ctx.createAnalyser(); analyser.fftSize = 256;
+    ctx.createMediaElementSource(au).connect(analyser); analyser.connect(ctx.destination);
+    data = new Uint8Array(analyser.frequencyBinCount);
+  }
+  ctx?.resume(); au.play().catch(() => $("sub").textContent = "Couldn't play this file. Press Play to retry.");
+}
+function toggle() { if (!cur) return view[0] && play(view[0]); au.paused ? start() : au.pause(); }
+function step(d, auto) {
+  if (d > 0 && queue.length) return play(queue.shift());
+  if (!view.length) return;
+  let i = view.indexOf(cur);
+  if (shuffle && view.length > 1) { let n; do n = Math.random() * view.length | 0; while (n === i); i = n; }
+  else { if (auto && !repeat && i === view.length - 1) return; i = (i + d + view.length) % view.length; }
+  play(view[i]);
+}
+const fmt = s => isFinite(s) ? `${s / 60 | 0}:${String(s % 60 | 0).padStart(2, "0")}` : "0:00";
+au.ontimeupdate = () => { $("cur").textContent = fmt(au.currentTime); $("dur").textContent = fmt(au.duration); $("seek").value = au.currentTime / au.duration * 1000 || 0; };
+au.onplay = () => $("play").textContent = "Pause";
+au.onpause = () => $("play").textContent = "Play";
+au.onended = () => repeat === 2 ? au.play() : step(1, true);
+$("play").onclick = toggle; $("next").onclick = () => step(1); $("prev").onclick = () => au.currentTime > 3 ? au.currentTime = 0 : step(-1);
+$("seek").oninput = e => { if (au.duration) au.currentTime = e.target.value / 1000 * au.duration; };
+$("vol").value = au.volume = load("vol", .8); $("vol").oninput = e => save("vol", au.volume = +e.target.value);
+$("rate").onchange = e => au.playbackRate = +e.target.value;
+$("sleep").onchange = e => { clearTimeout(sleepId); if (+e.target.value) sleepId = setTimeout(() => { au.pause(); $("sleep").value = 0; }, e.target.value * 6e4); };
+const modes = () => { $("shuf").classList.toggle("on", shuffle); $("rep").classList.toggle("on", !!repeat); $("rep").textContent = ["Repeat off", "Repeat all", "Repeat one"][repeat]; };
+$("shuf").onclick = () => { save("shuf", shuffle = !shuffle); modes(); };
+$("rep").onclick = () => { save("rep", repeat = (repeat + 1) % 3); modes(); };
+modes();
+$("q").oninput = $("folder").onchange = $("sort").onchange = render;
+$("reload").onclick = () => fetchSongs(true);
+onkeydown = e => {
+  if ($("app").hidden || /INPUT|SELECT|BUTTON/.test(e.target.tagName)) return;
+  if (e.code === "Space") { e.preventDefault(); toggle(); }
+  if (e.code === "ArrowRight") au.currentTime += 5;
+  if (e.code === "ArrowLeft") au.currentTime -= 5;
+  if (e.code === "KeyN") step(1);
+  if (e.code === "KeyP") step(-1);
+};
+if ("mediaSession" in navigator) Object.entries({ play: start, pause: () => au.pause(), nexttrack: () => step(1), previoustrack: () => step(-1) }).forEach(([k, f]) => navigator.mediaSession.setActionHandler(k, f));
+
+// Stacked sound lines: each row is a slightly older slice of the music.
+function visual() {
+  if (!window.THREE) return;
+  const box = $("stage"), gl = new THREE.WebGLRenderer({ antialias: true, alpha: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(45, 1, .1, 100);
+  box.prepend(gl.domElement); gl.setPixelRatio(Math.min(devicePixelRatio, 2));
+  cam.position.set(0, 5.5, 10); cam.lookAt(0, -.5, 0);
+  const N = 64, rows = Array.from({ length: 28 }, (_, r) => {
+    const g = new THREE.BufferGeometry().setFromPoints(Array.from({ length: N }, (_, i) => new THREE.Vector3((i / (N - 1) - .5) * 10, 0, 4 - r * .34)));
+    const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: r ? 0xe8e4d8 : 0xf2b134, transparent: true, opacity: 1 - r / 32 }));
+    scene.add(line); return g.attributes.position;
+  });
+  new ResizeObserver(() => { const w = box.clientWidth, h = box.clientHeight; gl.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 65 : 45; cam.updateProjectionMatrix(); }).observe(box);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let last = 0;
+  (function tick(t = 0) {
+    requestAnimationFrame(tick);
+    if (t - last < 45) return; last = t;
+    if (!still && !au.paused) {
+      analyser?.getByteFrequencyData(data);
+      for (let r = rows.length - 1; r > 0; r--) for (let i = 0; i < N; i++) rows[r].setY(i, rows[r - 1].getY(i));
+      for (let i = 0; i < N; i++) {
+        const d = Math.abs(i - N / 2) | 0, env = Math.cos((i / (N - 1) - .5) * Math.PI);
+        const v = analyser ? data[d * 2] / 255 : .25 + .2 * Math.sin(t / 180 + d * .5);
+        rows[0].setY(i, v * v * env * 2.8);
+      }
+      rows.forEach(p => p.needsUpdate = true);
+    }
+    gl.render(scene, cam);
+  })();
+}
+</script>
+</body>
+</html>
