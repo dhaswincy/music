@@ -132,6 +132,8 @@ button:hover{filter:brightness(1.25)}
 </div>
 <audio id="au" crossorigin="anonymous" preload="metadata"></audio>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<input id="zipin" type="file" accept=".zip" hidden>
 <script>
 // ===== SETTINGS =====
 // Leave owner/repo empty on GitHub Pages when the music is in the same repo.
@@ -163,13 +165,13 @@ async function fetchSongs(force) {
     repo ||= first && !first.includes(".html") ? first : location.hostname;
   }
   if (!owner || !repo) { status = "Set owner and repo in CONFIG inside index.html."; return show(); }
-  const key = `tree3:${owner}/${repo}`;
+  const key = `tree4:${owner}/${repo}`;
   let files = force ? null : load(key, null);
   if (!files || Date.now() - files.at > 6e5) {
     try {
       const r = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`);
       if (!r.ok) throw r.status;
-      files = { at: Date.now(), paths: (await r.json()).tree.map(f => f.path).filter(p => /\.(mp3|m4a|aac|ogg|opus|wav|flac|jpe?g|png|webp|lrc)$/i.test(p)) };
+      files = { at: Date.now(), paths: (await r.json()).tree.map(f => f.path).filter(p => /\.(mp3|m4a|aac|ogg|opus|wav|flac|jpe?g|png|webp|lrc|zip)$/i.test(p)) };
       save(key, files);
     } catch (s) {
       status = s === 403 ? "GitHub's hourly limit is reached. Try again later." : "Couldn't read the repo. Check the name, and that it is public.";
@@ -179,12 +181,51 @@ async function fetchSongs(force) {
   const raw = p => `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/` + p.split("/").map(encodeURIComponent).join("/");
   const stem = p => p.replace(/\.\w+$/, ""), pick = re => Object.fromEntries(files.paths.filter(p => re.test(p)).map(p => [stem(p), raw(p)]));
   images = pick(/\.(jpe?g|png|webp)$/i); lrcs = pick(/\.lrc$/i);
-  songs = files.paths.filter(p => p.startsWith(CONFIG.folder) && !/\.(jpe?g|png|webp|lrc)$/i.test(p)).map(path => {
-    const parts = path.split("/"), [a, ...b] = stem(parts.pop()).replace(/_/g, " ").split(" - ");
-    return { path, key: stem(path), folder: parts.join("/"), title: b.length ? b.join(" - ") : a, artist: b.length ? a : "", url: raw(path) };
-  }).sort((a, b) => a.title.localeCompare(b.title));
-  status = songs.length ? "" : "No music found. Upload mp3 files to your repo, then refresh."; show();
+  songs = files.paths.filter(p => p.startsWith(CONFIG.folder) && !/\.(jpe?g|png|webp|lrc|zip)$/i.test(p)).map(p => song(p, raw(p)));
+  const zips = files.paths.filter(p => p.startsWith(CONFIG.folder) && /\.zip$/i.test(p));
+  songs.sort(byTitle);
+  status = songs.length ? "" : zips.length ? "Reading your zip files…" : "No music found. Upload songs or a zip to your repo, then refresh.";
+  show();
+  for (const p of zips) {
+    try { await addZip(await zipBlob(raw(p), force), p); }
+    catch { status = songs.length ? "" : `Couldn't read ${p}.`; show(); }
+  }
 }
+
+const byTitle = (a, b) => a.title.localeCompare(b.title);
+function song(path, url, entry) {
+  const parts = path.split("/"), key = path.replace(/\.\w+$/, ""), [a, ...b] = parts.pop().replace(/\.\w+$/, "").replace(/_/g, " ").split(" - ");
+  return { path, key, url, entry, folder: parts.join("/"), title: b.length ? b.join(" - ") : a, artist: b.length ? a : "" };
+}
+// Keeps downloaded zips in the browser so they are fetched only once.
+async function zipBlob(url, force) {
+  const box = await window.caches?.open("zips").catch(() => null);
+  let r = !force && await box?.match(url);
+  if (!r) {
+    r = await fetch(url, { cache: "no-cache" });
+    if (!r.ok) throw r.status;
+    await box?.put(url, r.clone()).catch(() => {});
+  }
+  return r.blob();
+}
+async function addZip(blob, name) {
+  const zip = await JSZip.loadAsync(blob), found = [];
+  for (const e of Object.values(zip.files)) {
+    if (e.dir || /(^|\/)(\.|__MACOSX)/.test(e.name)) continue;
+    const path = `${name}/${e.name}`, key = path.replace(/\.\w+$/, "");
+    if (/\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(path)) found.push(song(path, null, e));
+    else if (/\.(jpe?g|png|webp)$/i.test(path)) images[key] = URL.createObjectURL(await e.async("blob"));
+    else if (/\.lrc$/i.test(path)) lrcs[key] = URL.createObjectURL(await e.async("blob"));
+  }
+  songs = [...songs.filter(x => !x.path.startsWith(name + "/")), ...found].sort(byTitle);
+  status = songs.length ? "" : `No songs found in ${name}.`; show();
+}
+$("zipin").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  tab = "library"; sub = "playlists"; group = null;
+  try { await addZip(f, f.name); } catch { alert("That zip couldn't be opened. It may be damaged or password protected."); }
+  e.target.value = "";
+};
 
 function art(x) {
   const img = x && (images[x.key] || images[(x.folder ? x.folder + "/" : "") + "cover"]);
@@ -212,7 +253,7 @@ function settings(v) {
     b.append(el("span", "px", value)); return b;
   }));
   group("APPEARANCE", Object.entries(themes).map(([k, n]) => [n, theme === k ? "✓" : "", () => { theme = k; save("theme", k); document.documentElement.dataset.theme = k; show(); }]));
-  group("LIBRARY", [["Refresh songs", "›", () => { tab = "home"; fetchSongs(true); }], ["Clear listening history", `${recent.length}`, () => { recent = []; save("recent", recent); show(); }], ["Lock the player", "›", () => location.reload()]]);
+  group("LIBRARY", [["Open a zip from this device", "›", () => $("zipin").click()], ["Refresh songs", "›", () => { tab = "home"; fetchSongs(true); }], ["Clear listening history", `${recent.length}`, () => { recent = []; save("recent", recent); show(); }], ["Lock the player", "›", () => location.reload()]]);
 }
 const rows = a => a.length ? a.map(x => row(x, a)) : [el("small", "", "Nothing here yet.")];
 
@@ -280,9 +321,18 @@ async function getLyrics(x) {
   } catch {}
 }
 
-function play(x, from) {
+async function play(x, from) {
   if (from) list = from;
-  cur = x; au.src = x.url; au.playbackRate = +$("rate").value;
+  const old = cur; cur = x;
+  if (old?.entry && old !== x && old.url) { URL.revokeObjectURL(old.url); old.url = null; }
+  if (!x.url) {
+    au.pause();
+    const type = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", flac: "audio/flac" }[x.path.split(".").pop().toLowerCase()];
+    try { x.url = URL.createObjectURL(new Blob([await x.entry.async("arraybuffer")], { type })); }
+    catch { status = "That song couldn't be unpacked. The zip may be password protected."; return show(); }
+    if (x !== cur) return;
+  }
+  au.src = x.url; au.playbackRate = +$("rate").value;
   recent = [x.path, ...recent.filter(p => p !== x.path)].slice(0, 30); save("recent", recent);
   if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: x.title, artist: x.artist });
   start(); show(); getLyrics(x);
