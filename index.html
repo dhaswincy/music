@@ -78,6 +78,23 @@ input[type=range]::-webkit-slider-thumb{background:var(--ink)}input[type=range]:
 .label{font:500 14px "Pixelify Sans",monospace;letter-spacing:.12em;color:var(--dim);margin:20px 0 8px}
 .seg{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border-radius:6px;margin-bottom:3px;padding:14px 18px}
 .seg.first{border-radius:26px 26px 6px 6px}.seg.last{border-radius:6px 6px 26px 26px}
+html{color-scheme:dark}:root[data-theme=light]{color-scheme:light}
+*{scrollbar-width:thin;scrollbar-color:var(--raised) transparent}
+select option{background:var(--card);color:var(--ink)}
+/* Windows and other wide screens */
+@media(min-width:900px){
+button:hover{filter:brightness(1.25)}
+#app{max-width:none}
+#view{margin-left:230px;padding:28px max(32px,calc(50% - 600px)) 130px}
+.dial{grid-template-columns:repeat(6,1fr)}.spot{max-width:720px}.spot .cv{width:220px}
+#dock{display:contents}
+#nav{position:absolute;left:0;top:0;bottom:0;width:230px;display:flex;flex-direction:column;gap:6px;padding:28px 14px;border-radius:0;border-width:0 1px 0 0}
+#nav button{text-align:left;padding:13px 18px}
+#mini{position:absolute;left:254px;right:24px;bottom:16px}
+#player{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);grid-template-rows:auto;align-content:center;column-gap:56px;padding:24px max(40px,calc(50% - 540px))}
+#player>*{grid-column:2}#player>.top{grid-column:1/-1;margin:0}
+#art{grid-column:1;grid-row:2/span 8;align-self:center;width:min(100%,70dvh)}
+}
 </style>
 </head>
 <body>
@@ -100,7 +117,7 @@ input[type=range]::-webkit-slider-thumb{background:var(--ink)}input[type=range]:
     <div class="row"><div style="flex:1;min-width:0"><div id="title"></div><small id="sub"></small></div><button id="like" aria-label="Favourite">♡</button></div>
     <input id="seek" type="range" max="1000" value="0" aria-label="Seek">
     <div class="row" style="justify-content:space-between"><small id="cur">0:00</small><small id="dur">0:00</small></div>
-    <div class="keys"><button id="shuf">Shuffle</button><button id="prev" aria-label="Previous">⏮</button><button id="play">Play</button><button id="next" aria-label="Next">⏭</button><button id="rep">Repeat</button></div>
+    <div class="keys"><button id="shuf">Shuffle</button><button id="prev" aria-label="Previous"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM19 5v14L9 12z"/></svg></button><button id="play">Play</button><button id="next" aria-label="Next"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM5 5l10 7-10 7z"/></svg></button><button id="rep">Repeat</button></div>
     <div class="tabs card" style="justify-content:space-around;flex:none"><button data-p="lyrics">Lyrics</button><button data-p="tools">Tools</button><button data-p="queue">Queue</button></div>
     <div id="panel" class="card" hidden>
       <div id="tools">
@@ -318,6 +335,9 @@ onkeydown = e => {
   if (e.code === "ArrowLeft") au.currentTime -= 5;
   if (e.code === "KeyN") step(1);
   if (e.code === "KeyP") step(-1);
+  if (e.code === "ArrowUp" || e.code === "ArrowDown") { e.preventDefault(); au.volume = Math.min(1, Math.max(0, au.volume + (e.code === "ArrowUp" ? .05 : -.05))); $("vol").value = au.volume; save("vol", au.volume); }
+  if (e.code === "Escape") $("player").hidden = true;
+  if (e.code === "Slash") { e.preventDefault(); $("player").hidden = true; tab = "search"; show(); $("q")?.focus(); }
 };
 if ("mediaSession" in navigator) Object.entries({ play: start, pause: () => au.pause(), nexttrack: () => step(1), previoustrack: () => step(-1) }).forEach(([k, f]) => navigator.mediaSession.setActionHandler(k, f));
 
